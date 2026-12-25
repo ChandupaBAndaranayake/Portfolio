@@ -94,13 +94,26 @@ jobs:
           release_dir="$releases_dir/$release_id"
           previous_release="$(readlink -f "$deploy_root/current" 2>/dev/null || true)"
 
+          check_health() {
+            local response
+            response="$(
+              bash -c '
+                exec 3<>/dev/tcp/127.0.0.1/3000 || exit 1
+                printf "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3
+                IFS= read -r -t 3 status <&3 || exit 1
+                printf "%s" "$status"
+              ' 2>/dev/null
+            )" || return 1
+            [[ "$response" == HTTP/*\ 200* ]]
+          }
+
           mkdir -p "$release_dir"
           tar -xzf "$archive" -C "$release_dir"
           ln -sfn "$release_dir" "$deploy_root/current"
 
           if sudo -n /usr/bin/systemctl restart portfolio; then
             for attempt in {1..10}; do
-              if node -e "fetch('http://127.0.0.1:3000').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"; then
+              if check_health; then
                 rm -f "$archive"
                 echo "Deployed and verified release $release_id"
                 exit 0
