@@ -12,7 +12,7 @@ const socials = [
     },
     {
       icon: <FaYoutube />, 
-      path: "https://www.youtube.com/@chandupachiranjeewa7732" 
+      path: "https://www.youtube.com/@ChandupaChiranjeeea"
     },
     {
       icon: <FaTwitter />, 

@@ -1,0 +1,120 @@
+name: Deploy to Lightsail
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lightsail-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build deployment folder
+        run: npm run build:deploy
+
+      - name: Package deployment
+        run: tar -czf "$RUNNER_TEMP/portfolio-${GITHUB_SHA}.tar.gz" -C deployment .
+
+      - name: Validate deployment secrets
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+        run: |
+          if [[ -z "${LIGHTSAIL_HOST:-}" || -z "${LIGHTSAIL_USER:-}" || -z "${LIGHTSAIL_SSH_KEY:-}" ]]; then
+            echo "Set LIGHTSAIL_HOST, LIGHTSAIL_USER, and LIGHTSAIL_SSH_KEY in GitHub Actions secrets." >&2
+            exit 1
+          fi
+
+      - name: Configure SSH
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+        run: |
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$LIGHTSAIL_SSH_KEY" > "$HOME/.ssh/lightsail"
+          chmod 600 "$HOME/.ssh/lightsail"
+          ssh-keyscan -H -T 10 "$LIGHTSAIL_HOST" > "$HOME/.ssh/known_hosts"
+          if [[ ! -s "$HOME/.ssh/known_hosts" ]]; then
+            echo "Could not retrieve the Lightsail SSH host key." >&2
+            exit 1
+          fi
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Upload deployment bundle
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+        run: |
+          scp \
+            -i "$HOME/.ssh/lightsail" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$RUNNER_TEMP/portfolio-${GITHUB_SHA}.tar.gz" \
+            "${LIGHTSAIL_USER}@${LIGHTSAIL_HOST}:/tmp/portfolio-${GITHUB_SHA}.tar.gz"
+
+      - name: Install release and restart service
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+        run: |
+          ssh \
+            -i "$HOME/.ssh/lightsail" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "${LIGHTSAIL_USER}@${LIGHTSAIL_HOST}" \
+            "bash -s -- '${GITHUB_SHA}' '/tmp/portfolio-${GITHUB_SHA}.tar.gz'" <<'REMOTE'
+          set -euo pipefail
+
+          release_id="$1"
+          archive="$2"
+          deploy_root="/var/www/portfolio"
+          releases_dir="$deploy_root/releases"
+          release_dir="$releases_dir/$release_id"
+          previous_release="$(readlink -f "$deploy_root/current" 2>/dev/null || true)"
+
+          mkdir -p "$release_dir"
+          tar -xzf "$archive" -C "$release_dir"
+          ln -sfn "$release_dir" "$deploy_root/current"
+
+          if sudo -n /usr/bin/systemctl restart portfolio; then
+            for attempt in {1..10}; do
+              if node -e "fetch('http://127.0.0.1:3000').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"; then
+                rm -f "$archive"
+                echo "Deployed and verified release $release_id"
+                exit 0
+              fi
+              sleep 2
+            done
+          fi
+
+          echo "Service restart or health check failed; rolling back." >&2
+          if [[ -n "$previous_release" ]]; then
+            ln -sfn "$previous_release" "$deploy_root/current"
+            sudo -n /usr/bin/systemctl restart portfolio || true
+          else
+            rm -f "$deploy_root/current"
+          fi
+          exit 1
+          REMOTE

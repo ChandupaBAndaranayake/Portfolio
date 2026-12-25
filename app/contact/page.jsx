@@ -17,6 +17,7 @@ import {
 import { FaPhoneAlt, FaEnvelope, FaMapMarkerAlt } from "react-icons/fa"
 import { motion } from "framer-motion";
 
+const contactEmail = "chandupachiranjewa@gmail.com";
 
 const info = [
   {
@@ -27,7 +28,7 @@ const info = [
   {
     icon: <FaEnvelope />,
     title: "Email",
-    description: "chandupachiranjewa@gmail.com",
+    description: contactEmail,
   },
   {
     icon: <FaMapMarkerAlt/>,
@@ -38,6 +39,8 @@ const info = [
 
 
 const Contact = () => {
+  const [isSending, setIsSending] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState("");
   const [formData, setFormData] = useState({
     firstname: "",
     lastname: "",
@@ -53,23 +56,32 @@ const Contact = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    setIsSending(true);
+    setSubmitMessage("Sending message...");
 
     const serviceID = "service_emo9sko"; // Replace with your EmailJS service ID
     const templateID = "template_a8nwofu"; // Replace with your EmailJS template ID
     const userID = "gMbsacaj3NFJnj1P1"; // Replace with your EmailJS user ID
 
+    const templateParams = {
+      ...formData,
+      to_email: contactEmail,
+    };
+
     emailjs
-      .send(serviceID, templateID, formData, userID)
+      .send(serviceID, templateID, templateParams, userID)
       .then(
-        (response) => {
-          alert("Message sent successfully!");
-          console.alert("SUCCESS!", response.status, response.text);
+        () => {
+          setSubmitMessage("Message sent successfully!");
         },
         (error) => {
-          alert("Failed to send the message.");
-          console.error("FAILED...", error);
+          console.error("EmailJS failed to send the message:", error);
+          setSubmitMessage(
+            `Failed to send the message: ${error.text || "Check your EmailJS service and template settings."}`
+          );
         }
-      );
+      )
+      .finally(() => setIsSending(false));
   };
 
   return (
@@ -147,9 +159,14 @@ const Contact = () => {
                 value={formData.message}
                 onChange={handleChange}
               />
-              <Button type="submit" size="md" className="max-w-40">
-                Send message
+              <Button type="submit" size="md" className="max-w-40" disabled={isSending}>
+                {isSending ? "Sending..." : "Send message"}
               </Button>
+              {submitMessage && (
+                <p role="status" aria-live="polite" className="text-sm text-white/80">
+                  {submitMessage}
+                </p>
+              )}
             </form>
           </div>
           <div className="flex-1 flex items-center xl:justify-end order-1 xl:order-none xl:mb-0">

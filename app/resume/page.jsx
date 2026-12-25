@@ -194,12 +194,28 @@ const about = {
 const experience = {
   icon: '/assets/resume/badge.svg',
   title: 'My experience',
-  description: "Hands-on experience in computer systems, networking, and cybersecurity, with a focus on emerging technologies and strengthening digital infrastructures.",
+  description: "Hands-on experience in full-stack development, DevOps, and infrastructure, with a focus on AI application deployment and observability.",
   items: [
     {
       company: "Epyco Records",
       position: "Full Stack Developer",
-      duration: "2022 - present"
+      duration: "2022 - 2024"
+    },
+    {
+      company: "Freelancer",
+      position: "Forward Deployed Engineer",
+      duration: "2025 - present"
+    },
+    {
+      company: "Sysco Corporation",
+      position: "DevOps Intern",
+      duration: "Jan 2025 - Jul 2025"
+    },
+    {
+      company: "Overleap",
+      position: "Associate DevOps Engineer",
+      details: "AI Application Deployment & Observability",
+      duration: "Sep 2026 - Nov 2026"
     },
     {
       company: "ECO Smart Bin",
@@ -227,22 +243,22 @@ const experience = {
 const education = {
   icon: '/assets/resume/badge.svg',
   title: 'Certifications',
-  description: "Skilled in networking and cybersecurity, currently pursuing CCNA (Routing & Switching), Network Security, and RHCSA certifications. Focused on enhancing expertise in network infrastructure and system administration",
+  description: "Graduated from SLIIT in Computer Systems and Network Engineering with First Class honors. Completed the AWS Solutions Architect certification and continuing to develop expertise in CCNA and network security.",
   items: [
     {
-      insitution: "SriLanka Institute of Information Technology",
-      degree: "Computer Systems and Network Engineering",
-      duration: "2022 - present",
+      insitution: "Sri Lanka Institute of Information Technology (SLIIT)",
+      degree: "Computer Systems and Network Engineering - First Class",
+      duration: "2022 - 2026",
     },
     {
-      insitution: "KobeKloud",
-      degree: "Docker Training Course",
+      insitution: "Sri Lanka Institute of Information Technology (SLIIT)",
+      degree: "Docker and Kubernetes Academic Projects",
       duration: "2023",
     },
     {
-      insitution: "Udemy",
-      degree: "Kubernetes: Getting Started",
-      duration: "2023",
+      insitution: "Amazon Web Services (AWS)",
+      degree: "Solutions Architect Certification",
+      duration: "Completed",
     },
     {
       insitution: "Cisco Academy",
@@ -259,27 +275,12 @@ const education = {
       degree: "CCNAv7: RSW Essentials",
       duration: "Reading...",
     },
-    {
-      insitution: "Red Hat",
-      degree: "RHCSA (EX200)",
-      duration: "Reading...",
-    },
-    {
-      insitution: "coursera",
-      degree: "The Fundamentals of RDMA Programming",
-      duration: "Reading...",
-    },
-    {
-      insitution: "coursera",
-      degree: "The Fundamentals of RDMA Programming",
-      duration: "Reading...",
-    },
   ]
 };
 
 const skills = {
   title: "My skills",
-  description: "Proficient in networking, system administration, and cybersecurity, with hands-on experience in network setup, security protocols, and server management. Actively pursuing advanced certifications in CCNA, Network Security, and RHCSA to further strengthen technical expertise.",
+  description: "Proficient in networking, system administration, and cybersecurity, with hands-on experience in network setup, security protocols, and server management. Actively pursuing advanced certifications in CCNA and Network Security to further strengthen technical expertise.",
   skilllist: icons.map(({ Component, name, category }) => ({
     icon: Component
     ? <Component />
@@ -325,10 +326,13 @@ const Resume = () => {
                       return (
                         <li 
                           key={index}
-                          className="bg-[#232329] h-[184px] py-6 px-10 rounded-xl flex flex-col justify-center items-center lg:items-start gap-1"
+                          className="bg-[#232329] min-h-[184px] py-6 px-10 rounded-xl flex flex-col justify-center items-center lg:items-start gap-1"
                         >
                           <span className='text-accent'>{item.duration}</span>
                           <h3 className='text-xl max-w-[260px] min-h-[60px] text-center lg:text-left'>{item.position}</h3>
+                          {item.details && (
+                            <p className='max-w-[260px] text-sm text-white/80 text-center lg:text-left'>{item.details}</p>
+                          )}
                           <div className='flex items-center gap-3'>
                             <span className='w-[6px] h-[6px] rounded-full bg-accent'></span>
                             <p className='text-white/60'>{item.company}</p>
